@@ -46,7 +46,7 @@ def run(data_path: str, output_dir: str, epochs: int = 60, seed: int = 42):
     yte = encoder.transform(labels[te])
     svm = SVC(kernel='rbf', C=1.0, gamma='scale').fit(Xtr, ytr)
     svm_pred = svm.predict(Xte)
-    device = torch.device('mps' if torch.backends.mps.is_available() else 'cpu')
+    device = torch.device('cuda' if torch.cuda.is_available() else ('mps' if torch.backends.mps.is_available() else 'cpu'))
     model = CFRMLP(X.shape[1], len(encoder.classes_)).to(device)
     optimizer = torch.optim.Adam(model.parameters(), lr=1e-3, weight_decay=1e-4)
     criterion = nn.CrossEntropyLoss()

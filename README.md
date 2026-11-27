@@ -1,67 +1,174 @@
-# CSE 559 CFR material classification: starter project
+# CSE 559: Acoustic Material Classification Using Channel Frequency Response
 
-Target machine: Apple Silicon Mac, 16 GB RAM, Python 3.12. For latest PyTorch MPS acceleration, use macOS 15+; the scripts automatically use CPU if MPS is unavailable.
+A research prototype for identifying materials from frequency-dependent acoustic reflections, using smartphone recordings, COMSOL simulations, and machine learning.
 
-## 1. Setup (Terminal)
+> **Project status:** The Python/PyTorch training infrastructure works on Apple Silicon. The current 100% SVM and MLP accuracies are on **synthetic demonstration data only** and are **not evidence of successful real-world material classification**. The real WAV-to-CFR pipeline and physics-based validation are still in development.
+
+## Research objective
+
+Estimate the acoustic **Channel Frequency Response (CFR)** for different material specimens using a known transmitted chirp and a receiver microphone. Investigate whether repeatable material-induced differences in CFR can support supervised classification.
+
+For a linear, approximately time-invariant measurement system:
+
+\[
+Y(f) = H(f)X(f) + N(f)
+\]
+
+- `X(f)`: known transmitted chirp spectrum
+- `Y(f)`: recorded signal spectrum
+- `H(f)`: total acoustic channel response, including direct sound, room reflections, material effects, and hardware response
+- `N(f)`: additive noise
+
+The **Channel Impulse Response (CIR)** is the inverse Fourier transform of the CFR. We plan to use CIR for reflection timing and, when resolvable, echo gating. For stable phase-aligned measurements, complex baseline subtraction can estimate the *sample-induced change* in the channel; it should not be confused with an intrinsic material reflection coefficient.
+
+## Experimental approach
+
+- **Transmitter:** Smartphone A playing the same known chirp in each trial (initially 500 Hz–8 kHz; 10 s).
+- **Receiver:** iPhone recording uncompressed WAV at 48 kHz.
+- **Geometry:** Both phones on the same side of the specimen, positioned and oriented consistently.
+- **Initial recordings:** No-material baseline, cardboard, and exploratory metal trials.
+- **Planned target classes:** Wood, metal, glass, plastic, and cloth.
+- **Simulation:** COMSOL Pressure Acoustics, using controlled geometry and suitable acoustic material/boundary models.
+
+Recordings and simulation outputs are not committed to the main Git repository by default.
+
+## Development environment
+
+Verified on the developer's machine:
+
+| Component | Verified value |
+|---|---|
+| Platform | macOS 26.6.2, Apple Silicon (`arm64`) |
+| Memory | 16 GB |
+| Python | 3.12.12 |
+| NumPy | 2.5.5 |
+| PyTorch | 2.15.0 |
+| Apple GPU | MPS available and working |
+| Dependency manager | [uv](https://docs.astral.sh/uv/) |
+
+### Setup using uv
+
+Install uv if needed (see the [official installation guide](https://docs.astral.sh/uv/getting-started/installation/)):
 
 ```bash
-cd cse559-cfr-starter
-python3.12 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-python check_environment.py
+curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-For macOS, install Python 3.12 (arm64) before running the commands. Check `uname -m` prints `arm64`. Avoid installing x86_64 Python under Rosetta.
-
-## 2. Test the neural-network code (synthetic data)
+In the project root, install/pin Python 3.12 and synchronize the environment:
 
 ```bash
-python generate_demo.py
-python -m src.train --data data/processed/demo_cfr.npz --out results/demo --epochs 30
+uv python install 3.12
+uv python pin 3.12
+uv sync
 ```
 
-Find metrics in `results/demo/metrics.json` and model in `results/demo/cfr_mlp.pt`.
+> `uv sync` requires `pyproject.toml` and the project dependency configuration. If using the original starter project, initialize it first (`uv init --bare --name cse559-cfr-classification`) and add packages with `uv add torch numpy scipy pandas matplotlib scikit-learn soundfile tqdm` and `uv add --dev jupyterlab pytest`. Commit `pyproject.toml`, `.python-version`, and `uv.lock` to Git. Do not commit `.venv/`.
 
-**These synthetic curves exist ONLY to test code wiring. Their accuracy says nothing about real material discrimination.**
+Validate the environment:
 
-## 3. Real feature dataset specification
-
-Create one `.npz` file containing:
-- `X`: shape `(N, F)`, float32, CFR magnitude in dB on a shared frequency grid
-- `labels`: shape `(N,)`, strings such as `wood`, `metal`, etc.
-- `groups`: shape `(N,)`, strings identifying *independent measurement session/specimen*; every correlated repeat must share a group
-- `frequencies_hz`: shape `(F,)`, monotonically increasing frequencies in Hz
-- `source`: `real` or `comsol` (a scalar string)
-
-Create real datasets with `src.features.save_feature_dataset`. Example:
-
-```python
-import numpy as np
-from src.features import save_feature_dataset
-
-# Replace with REAL, validated CFR values, not placeholder numbers.
-# save_feature_dataset('data/processed/real_cfr.npz', X, labels, groups, frequencies_hz, source='real')
-```
-
-Train using:
 ```bash
-python -m src.train --data data/processed/real_cfr.npz --out results/real
+uv run check_environment.py
 ```
 
-## 4. What is NOT implemented yet
+Expected on the verified Mac: `arm64`, `MPS built: True`, `MPS available: True`, and the tensor operation runs on `mps`. CPU fallback is supported for the first models.
 
-- Time alignment and sampling-clock drift compensation between phones
-- Reference-chirp deconvolution / reliable complex CFR estimation
-- Baseline CIR subtraction, echo time-gating, and phase quality checks
-- Import of COMSOL complex pressure CSV outputs, calibrated source normalization
-- Evaluation on truly independent specimen/session/simulation-domain test sets
+## Run the existing demonstration pipeline
 
-These stages require the **exact transmitted WAV**, all receiver WAVs, geometry metadata, and COMSOL export formats. Do not train on arbitrary FFT magnitudes and label them CFR.
+Generate the artificial CFR-like dataset, if it does not already exist:
 
-## 5. Interpretation safeguards
+```bash
+uv run generate_demo.py
+```
 
-The `GroupShuffleSplit` holds out entire session/specimen groups, preventing trivial leakage between repeated trials. If the dataset is too small to yield all classes in both splits, training exits with a clear error rather than report meaningless accuracy.
+Train the baseline SVM and the PyTorch MLP:
 
-SVM is a benchmark; MLP is the first PyTorch classifier. Standardization is fit on the training split only. Both operate on the *same fixed-grid CFR features*. Do not mix simulated and real-world feature vectors without documenting normalization and domain-shift handling.
+```bash
+uv run python -m src.train \
+  --data data/processed/demo_cfr.npz \
+  --out results/demo \
+  --epochs 30
+```
+
+Observed smoke-test run:
+
+```text
+Data source: synthetic_demo
+Training device: mps
+Training records: 150 | Held-out records: 50
+SVM accuracy: 1.000
+MLP accuracy: 1.000
+DEMO ONLY: synthetic results are not evidence of material classification.
+Saved: results/demo
+```
+
+Outputs are saved under `results/demo/` (including model weights and metrics). **These results test the software only.** Do not cite them as research accuracy.
+
+## Repository contents
+
+```text
+.
+├── README.md
+├── .gitignore
+├── .python-version             # generated by uv when pinned
+├── pyproject.toml              # generated by uv
+├── uv.lock                     # generated by uv
+├── check_environment.py
+├── generate_demo.py
+├── src/
+│   ├── __init__.py
+│   ├── features.py             # fixed-grid CFR feature dataset utilities
+│   ├── models.py               # first PyTorch MLP
+│   └── train.py                # SVM + MLP training/evaluation
+├── data/
+│   ├── raw/                    # local / external storage; not committed
+│   └── processed/              # derived features; not committed by default
+└── results/                    # training outputs; not committed
+```
+
+## Dataset contract for real experiments
+
+The current training script expects an `.npz` containing:
+
+| Key | Shape | Meaning |
+|---|---|---|
+| `X` | `(N, F)` | Float32 CFR-magnitude feature vectors in dB on a common frequency grid |
+| `labels` | `(N,)` | Material class labels |
+| `groups` | `(N,)` | Independent specimen/session identifiers; correlated repeats share one group |
+| `frequencies_hz` | `(F,)` | Monotonically increasing frequency grid |
+| `source` | Scalar string | `real`, `comsol`, or `synthetic_demo` |
+
+The classifier currently expects validated CFR-derived features, **not raw WAV files**. Use `src.features.save_feature_dataset` to save compatible files after feature extraction.
+
+### Evaluation principles
+
+- Fit scalers on training data only.
+- Keep correlated recordings together when splitting by specimen and session.
+- Measure within-condition repeatability and between-material separation.
+- Evaluate on held-out physical specimens or independent recording sessions where possible.
+- Treat COMSOL-to-real transfer as a domain-shift problem; do not assume simulated pressure spectra are calibrated smartphone CFRs.
+
+## Roadmap
+
+- [x] Set up Python 3.12, uv, PyTorch, and Apple MPS.
+- [x] Run demonstration SVM and MLP pipelines.
+- [ ] Implement receiver-to-transmitter chirp alignment and drift checks.
+- [ ] Estimate complex CFR with regularized deconvolution.
+- [ ] Compute CIR, phase-consistent baseline subtraction, and physically justified reflection gating.
+- [ ] Quantify repeatability of measured CFR across baseline and specimen trials.
+- [ ] Export comparable complex receiver responses from COMSOL.
+- [ ] Produce a validated real-data CFR feature dataset.
+- [ ] Evaluate SVM, MLP, and optionally 1D CNN on independent specimens/sessions.
+
+## Version control
+
+Do **not** commit `.venv/`, raw WAV files, large COMSOL `.mph` files, or generated training checkpoints. Commit source code, `README.md`, `pyproject.toml`, `uv.lock`, and configuration files.
+
+After replacing this README in the project root:
+
+```bash
+git add README.md
+git commit -m "docs: update README for uv and CFR project"
+git push origin main
+```
+
+The GitHub repository page updates only after the commit is pushed to the correct remote branch.

@@ -1,0 +1,42 @@
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# uv virtual environment
+.venv/
+
+# macOS
+.DS_Store
+
+# VS Code local settings
+.vscode/
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
+
+# Raw acoustic recordings
+data/raw/
+
+# Generated datasets
+data/processed/
+
+# Training results and checkpoints
+results/
+*.pt
+*.pth
+
+# COMSOL simulation files
+*.mph
+*.mph.lock
+*.mphbin
+
+# Environment variables and secrets
+.env
+.env.*
+
+# IDEA configuration
+.idea

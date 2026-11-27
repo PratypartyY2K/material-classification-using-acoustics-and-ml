@@ -2,7 +2,7 @@
 
 A research prototype for identifying materials from frequency-dependent acoustic reflections, using smartphone recordings, COMSOL simulations, and machine learning.
 
-> **Project status:** The Python/PyTorch training infrastructure works on Apple Silicon. The current 100% SVM and MLP accuracies are on **synthetic demonstration data only** and are **not evidence of successful real-world material classification**. The real WAV-to-CFR pipeline and physics-based validation are still in development.
+> **Project status:** The Python/PyTorch training infrastructure has been verified on Apple Silicon; Windows GPU execution has not yet been tested. The current 100% SVM and MLP accuracies are on **synthetic demonstration data only** and are **not evidence of successful real-world material classification**. The real WAV-to-CFR pipeline and physics-based validation are still in development.
 
 ## Research objective
 
@@ -32,52 +32,77 @@ The **Channel Impulse Response (CIR)** is the inverse Fourier transform of the C
 
 Recordings and simulation outputs are not committed to the main Git repository by default.
 
-## Development environment
+## Cross-platform development using uv
 
-Verified on the developer's machine:
+**One codebase, one `pyproject.toml`, one committed `uv.lock`.** Python 3.12 is required.
 
-| Component | Verified value |
-|---|---|
-| Platform | macOS 26.6.2, Apple Silicon (`arm64`) |
-| Memory | 16 GB |
-| Python | 3.12.12 |
-| NumPy | 2.5.5 |
-| PyTorch | 2.15.0 |
-| Apple GPU | MPS available and working |
-| Dependency manager | [uv](https://docs.astral.sh/uv/) |
+- **Apple Silicon macOS:** normal PyPI `torch` wheel, using **MPS** when available.
+- **Windows NVIDIA:** official **CUDA 13.0 (`cu130`)** PyTorch wheel, selected through a uv platform marker.
+- **CPU:** training code falls back to CPU when a supported accelerator is not available. On Windows, a CUDA wheel may still install but runtime GPU support depends on drivers and hardware.
 
-### Setup using uv
+**Windows CUDA 13.0 is provisional until the teammate confirms their GPU model and driver with `nvidia-smi`.** Older cards/drivers may require a different backend and a regenerated lockfile. Do not install the CUDA toolkit just to run the prebuilt PyTorch wheels unless a separate workflow needs it.
 
-Install uv if needed (see the [official installation guide](https://docs.astral.sh/uv/getting-started/installation/)):
-
-```bash
-curl -LsSf https://astral.sh/uv/install.sh | sh
-```
-
-In the project root, install/pin Python 3.12 and synchronize the environment:
+### macOS (Apple Silicon)
 
 ```bash
 uv python install 3.12
-uv python pin 3.12
 uv sync
+uv run python check_environment.py
+uv run python generate_demo.py
+uv run python -m src.train --data data/processed/demo_cfr.npz --out results/demo --epochs 30
 ```
 
-> `uv sync` requires `pyproject.toml` and the project dependency configuration. If using the original starter project, initialize it first (`uv init --bare --name cse559-cfr-classification`) and add packages with `uv add torch numpy scipy pandas matplotlib scikit-learn soundfile tqdm` and `uv add --dev jupyterlab pytest`. Commit `pyproject.toml`, `.python-version`, and `uv.lock` to Git. Do not commit `.venv/`.
+Expected: `MPS available: True` and `Training device: mps` on a supported Mac.
 
-Validate the environment:
+### Windows (PowerShell, NVIDIA)
+
+First confirm driver and GPU:
+
+```powershell
+nvidia-smi
+```
+
+Install uv if needed (https://docs.astral.sh/uv/getting-started/installation/), then from the cloned repository:
+
+```powershell
+uv python install 3.12
+uv sync
+uv run python check_environment.py
+uv run python generate_demo.py
+uv run python -m src.train --data data/processed/demo_cfr.npz --out results/demo --epochs 30
+```
+
+Expected with a supported NVIDIA card/driver: `CUDA available: True` and `Training device: cuda`.
+
+### Create and commit the shared lockfile
+
+Run **once** after confirming the configuration:
 
 ```bash
-uv run check_environment.py
+uv lock
+uv sync --locked
 ```
 
-Expected on the verified Mac: `arm64`, `MPS built: True`, `MPS available: True`, and the tensor operation runs on `mps`. CPU fallback is supported for the first models.
+Commit `pyproject.toml`, `uv.lock`, `.python-version`, `README.md`, and updated source files. Each teammate then uses `uv sync --locked` (or `uv sync --frozen` only when deliberately foregoing validation).
+
+> **Migration caution:** If the team's GitHub repository already has a `pyproject.toml`, merge the `[tool.uv.sources]` and `[[tool.uv.index]]` sections rather than blindly replacing its package definitions. The supplied file is a full starter configuration. Recreate `uv.lock` after the merge.
+
+References: https://docs.astral.sh/uv/guides/integration/pytorch/ and https://pytorch.org/get-started/locally/.
+
+### How GPU selection works
+
+`src/train.py` and `check_environment.py` select **CUDA → MPS → CPU** at runtime. Dependency resolution and accelerator choice are separate: a CUDA PyTorch wheel is required on Windows before `torch.cuda.is_available()` can return true.
+
+### Research reproducibility
+
+The demo dataset is synthetic and its reported accuracy is **not evidence of material classification**. Real CFR training requires waveform alignment, channel estimation, group-based train/test splitting, and validated material measurements.
 
 ## Run the existing demonstration pipeline
 
 Generate the artificial CFR-like dataset, if it does not already exist:
 
 ```bash
-uv run generate_demo.py
+uv run python generate_demo.py
 ```
 
 Train the baseline SVM and the PyTorch MLP:
@@ -149,7 +174,8 @@ The classifier currently expects validated CFR-derived features, **not raw WAV f
 
 ## Roadmap
 
-- [x] Set up Python 3.12, uv, PyTorch, and Apple MPS.
+- [x] Set up Python 3.12, uv, PyTorch, and Apple MPS on the Mac.
+- [ ] Verify Windows GPU model, install compatible PyTorch build, and run the same smoke tests.
 - [x] Run demonstration SVM and MLP pipelines.
 - [ ] Implement receiver-to-transmitter chirp alignment and drift checks.
 - [ ] Estimate complex CFR with regularized deconvolution.
@@ -161,7 +187,7 @@ The classifier currently expects validated CFR-derived features, **not raw WAV f
 
 ## Version control
 
-Do **not** commit `.venv/`, raw WAV files, large COMSOL `.mph` files, or generated training checkpoints. Commit source code, `README.md`, `pyproject.toml`, `uv.lock`, and configuration files.
+Keep `uv.lock` consistent for both platforms. Do **not** commit `.venv/`, raw WAV files, large COMSOL `.mph` files, or generated training checkpoints. Commit source code, `README.md`, `pyproject.toml`, `uv.lock`, and configuration files.
 
 After replacing this README in the project root:
 

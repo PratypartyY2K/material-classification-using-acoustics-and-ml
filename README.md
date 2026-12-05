@@ -1,200 +1,46 @@
-# CSE 559: Acoustic Material Classification Using Channel Frequency Response
+# CSE 559: Acoustic Material Classification
 
-A research prototype for identifying materials from frequency-dependent acoustic reflections, using smartphone recordings, COMSOL simulations, and machine learning.
+Research prototype using COMSOL pressure responses, smartphone acoustic channel measurements, and SVM / CFRMLP classifiers.
 
-> **Project status:** The Python/PyTorch training infrastructure has been verified on Apple Silicon; Windows GPU execution has not yet been tested. The current 100% SVM and MLP accuracies are on **synthetic demonstration data only** and are **not evidence of successful real-world material classification**. The real WAV-to-CFR pipeline and physics-based validation are still in development.
+## Research status (2026-12-05)
 
-## Research objective
+The synthetic production dataset is complete. Real-world feature extraction and shared-class domain adaptation experiments have been performed. Independent physical-specimen testing and glass recording collection remain outstanding.
 
-Estimate the acoustic **Channel Frequency Response (CFR)** for different material specimens using a known transmitted chirp and a receiver microphone. Investigate whether repeatable material-induced differences in CFR can support supervised classification.
+| Experiment | SVM accuracy | CFRMLP accuracy |
+|---|---:|---:|
+| Four-class COMSOL, independent simulated geometries | 93.50% | 87.83% |
+| Four recorded real-world object classes, orientation-held-out (exploratory) | 88.00% | 94.00% |
+| Three shared classes, main nested real-only | 85.33% | 91.11% |
+| Three shared classes, main nested transfer | 85.33% (weighted pooling) | 78.22% |
+| Three shared classes, revised nested real-only | 84.00% | 87.11% |
+| Three shared classes, revised nested transfer | 84.00% (weighted pooling) | 86.67% |
 
-For a linear, approximately time-invariant measurement system:
+These are distinct tasks and protocols. Real-world four-class data include cloth, not glass. Results on held-out receiver orientations of the same objects do not establish generalization to unseen material specimens. Synthetic pretraining has not demonstrated an accuracy or sample-efficiency advantage over real-only training.
 
-\[
-Y(f) = H(f)X(f) + N(f)
-\]
+## Start here
 
-- `X(f)`: known transmitted chirp spectrum
-- `Y(f)`: recorded signal spectrum
-- `H(f)`: total acoustic channel response, including direct sound, room reflections, material effects, and hardware response
-- `N(f)`: additive noise
+- [Methodology and dataset contract](docs/METHODOLOGY.md)
+- [Reproduction workflow](docs/REPRODUCE.md)
+- [Results and limitations](docs/RESULTS.md)
+- [Physical collection protocol](docs/DATA_COLLECTION.md)
+- [Artifact inventory](docs/ARTIFACTS.md)
+- [Original environment setup and demo instructions](docs/legacy-readme.md)
 
-The **Channel Impulse Response (CIR)** is the inverse Fourier transform of the CFR. We plan to use CIR for reflection timing and, when resolvable, echo gating. For stable phase-aligned measurements, complex baseline subtraction can estimate the *sample-induced change* in the channel; it should not be confused with an intrinsic material reflection coefficient.
+## Environment
 
-## Experimental approach
-
-- **Transmitter:** Smartphone A playing the same known chirp in each trial (initially 500 Hz–8 kHz; 10 s).
-- **Receiver:** iPhone recording uncompressed WAV at 48 kHz.
-- **Geometry:** Both phones on the same side of the specimen, positioned and oriented consistently.
-- **Initial recordings:** No-material baseline, cardboard, and exploratory metal trials.
-- **Planned target classes:** Wood, metal, glass, plastic, and cloth.
-- **Simulation:** COMSOL Pressure Acoustics, using controlled geometry and suitable acoustic material/boundary models.
-
-Recordings and simulation outputs are not committed to the main Git repository by default.
-
-## Cross-platform development using uv
-
-**One codebase, one `pyproject.toml`, one committed `uv.lock`.** Python 3.12 is required.
-
-- **Apple Silicon macOS:** normal PyPI `torch` wheel, using **MPS** when available.
-- **Windows NVIDIA:** official **CUDA 13.0 (`cu130`)** PyTorch wheel, selected through a uv platform marker.
-- **CPU:** training code falls back to CPU when a supported accelerator is not available. On Windows, a CUDA wheel may still install but runtime GPU support depends on drivers and hardware.
-
-**Windows CUDA 13.0 is provisional until the teammate confirms their GPU model and driver with `nvidia-smi`.** Older cards/drivers may require a different backend and a regenerated lockfile. Do not install the CUDA toolkit just to run the prebuilt PyTorch wheels unless a separate workflow needs it.
-
-### macOS (Apple Silicon)
+Python 3.12 and uv. Use the existing platform-specific PyTorch configuration and lockfile:
 
 ```bash
-uv python install 3.12
-uv sync
-uv run python check_environment.py
-uv run python generate_demo.py
-uv run python -m src.train --data data/processed/demo_cfr.npz --out results/demo --epochs 30
-```
-
-Expected: `MPS available: True` and `Training device: mps` on a supported Mac.
-
-### Windows (PowerShell, NVIDIA)
-
-First confirm driver and GPU:
-
-```powershell
-nvidia-smi
-```
-
-Install uv if needed (https://docs.astral.sh/uv/getting-started/installation/), then from the cloned repository:
-
-```powershell
-uv python install 3.12
-uv sync
-uv run python check_environment.py
-uv run python generate_demo.py
-uv run python -m src.train --data data/processed/demo_cfr.npz --out results/demo --epochs 30
-```
-
-Expected with a supported NVIDIA card/driver: `CUDA available: True` and `Training device: cuda`.
-
-### Create and commit the shared lockfile
-
-Run **once** after confirming the configuration:
-
-```bash
-uv lock
 uv sync --locked
+uv run --no-sync python check_environment.py
 ```
 
-Commit `pyproject.toml`, `uv.lock`, `.python-version`, `README.md`, and updated source files. Each teammate then uses `uv sync --locked` (or `uv sync --frozen` only when deliberately foregoing validation).
+The original `src/` package remains a software demonstration and baseline. Its artificial demo accuracy is not a research result. The experimental scripts retain their original standalone layouts and should be run from their own directories. See the reproduction guide for input archive names and commands.
 
-> **Migration caution:** If the team's GitHub repository already has a `pyproject.toml`, merge the `[tool.uv.sources]` and `[[tool.uv.index]]` sections rather than blindly replacing its package definitions. The supplied file is a full starter configuration. Recreate `uv.lock` after the merge.
+## Data and artifacts
 
-References: https://docs.astral.sh/uv/guides/integration/pytorch/ and https://pytorch.org/get-started/locally/.
+Keep original WAV recordings, COMSOL MPH files, generated NPZ arrays, trained checkpoints and bulky run outputs in controlled external storage, not in Git. Preserve original experiment ZIPs for reproducibility. The repository's existing ignore rules remain in force. Share only authorized data; do not publish recordings or private storage paths.
 
-### How GPU selection works
+## Next steps
 
-`src/train.py` and `check_environment.py` select **CUDA → MPS → CPU** at runtime. Dependency resolution and accelerator choice are separate: a CUDA PyTorch wheel is required on Windows before `torch.cuda.is_available()` can return true.
-
-### Research reproducibility
-
-The demo dataset is synthetic and its reported accuracy is **not evidence of material classification**. Real CFR training requires waveform alignment, channel estimation, group-based train/test splitting, and validated material measurements.
-
-## Run the existing demonstration pipeline
-
-Generate the artificial CFR-like dataset, if it does not already exist:
-
-```bash
-uv run python generate_demo.py
-```
-
-Train the baseline SVM and the PyTorch MLP:
-
-```bash
-uv run python -m src.train \
-  --data data/processed/demo_cfr.npz \
-  --out results/demo \
-  --epochs 30
-```
-
-Observed smoke-test run:
-
-```text
-Data source: synthetic_demo
-Training device: mps
-Training records: 150 | Held-out records: 50
-SVM accuracy: 1.000
-MLP accuracy: 1.000
-DEMO ONLY: synthetic results are not evidence of material classification.
-Saved: results/demo
-```
-
-Outputs are saved under `results/demo/` (including model weights and metrics). **These results test the software only.** Do not cite them as research accuracy.
-
-## Repository contents
-
-```text
-.
-├── README.md
-├── .gitignore
-├── .python-version             # generated by uv when pinned
-├── pyproject.toml              # generated by uv
-├── uv.lock                     # generated by uv
-├── check_environment.py
-├── generate_demo.py
-├── src/
-│   ├── __init__.py
-│   ├── features.py             # fixed-grid CFR feature dataset utilities
-│   ├── models.py               # first PyTorch MLP
-│   └── train.py                # SVM + MLP training/evaluation
-├── data/
-│   ├── raw/                    # local / external storage; not committed
-│   └── processed/              # derived features; not committed by default
-└── results/                    # training outputs; not committed
-```
-
-## Dataset contract for real experiments
-
-The current training script expects an `.npz` containing:
-
-| Key | Shape | Meaning |
-|---|---|---|
-| `X` | `(N, F)` | Float32 CFR-magnitude feature vectors in dB on a common frequency grid |
-| `labels` | `(N,)` | Material class labels |
-| `groups` | `(N,)` | Independent specimen/session identifiers; correlated repeats share one group |
-| `frequencies_hz` | `(F,)` | Monotonically increasing frequency grid |
-| `source` | Scalar string | `real`, `comsol`, or `synthetic_demo` |
-
-The classifier currently expects validated CFR-derived features, **not raw WAV files**. Use `src.features.save_feature_dataset` to save compatible files after feature extraction.
-
-### Evaluation principles
-
-- Fit scalers on training data only.
-- Keep correlated recordings together when splitting by specimen and session.
-- Measure within-condition repeatability and between-material separation.
-- Evaluate on held-out physical specimens or independent recording sessions where possible.
-- Treat COMSOL-to-real transfer as a domain-shift problem; do not assume simulated pressure spectra are calibrated smartphone CFRs.
-
-## Roadmap
-
-- [x] Set up Python 3.12, uv, PyTorch, and Apple MPS on the Mac.
-- [ ] Verify Windows GPU model, install compatible PyTorch build, and run the same smoke tests.
-- [x] Run demonstration SVM and MLP pipelines.
-- [ ] Implement receiver-to-transmitter chirp alignment and drift checks.
-- [ ] Estimate complex CFR with regularized deconvolution.
-- [ ] Compute CIR, phase-consistent baseline subtraction, and physically justified reflection gating.
-- [ ] Quantify repeatability of measured CFR across baseline and specimen trials.
-- [ ] Export comparable complex receiver responses from COMSOL.
-- [ ] Produce a validated real-data CFR feature dataset.
-- [ ] Evaluate SVM, MLP, and optionally 1D CNN on independent specimens/sessions.
-
-## Version control
-
-Keep `uv.lock` consistent for both platforms. Do **not** commit `.venv/`, raw WAV files, large COMSOL `.mph` files, or generated training checkpoints. Commit source code, `README.md`, `pyproject.toml`, `uv.lock`, and configuration files.
-
-After replacing this README in the project root:
-
-```bash
-git add README.md
-git commit -m "docs: update README for uv and CFR project"
-git push origin main
-```
-
-The GitHub repository page updates only after the commit is pushed to the correct remote branch.
+Collect glass at the five receiver orientations, confirm the fridge surface material, gather independent physical specimens and sessions, freeze candidate models before independent evaluation, and repeat shared-label transfer for four classes. PML and denser frequency sweeps are optional, on hold.

@@ -1,46 +1,73 @@
-# CSE 559: Acoustic Material Classification
+# CSE 559: Acoustic Material Classification Using CFR
 
-Research prototype using COMSOL pressure responses, smartphone acoustic channel measurements, and SVM / CFRMLP classifiers.
+A research prototype for classifying materials using COMSOL acoustic simulations, smartphone recordings, and machine learning (SVM and CFRMLP).
 
-## Research status (2026-12-05)
+## Research objective
 
-The synthetic production dataset is complete. Real-world feature extraction and shared-class domain adaptation experiments have been performed. Independent physical-specimen testing and glass recording collection remain outstanding.
+Can reflected acoustic signals distinguish materials, and can simulated acoustic data improve classification of physical recordings?
 
-| Experiment | SVM accuracy | CFRMLP accuracy |
+We estimate the channel frequency response (CFR) of a known transmitted signal. The measured response includes direct sound, reflections, room multipath and the speaker/microphone response. It is not an intrinsic material reflection coefficient.
+
+## Experimental setup
+
+**Simulation:** 250 geometries, four materials (wood, steel, glass, plastic), and a geometry-matched rigid reference for each geometry. The frequency grid contains 77 points: 500–800 Hz at 25 Hz spacing and 850–4000 Hz at 50 Hz spacing.
+
+**Physical measurements:** Two smartphones, 15 cm apart and nominally 40 cm from the target. The transmitter and material remain fixed; the receiver rotates through 0°, 15°, 30°, 45° and 60°. Recordings are mono, 48 kHz, 16-bit WAV, using the original 14-second chirp + white Gaussian noise playback (10 seconds active).
+
+The current physical dataset contains 25 recordings each of wood, fridge metal, plastic, cloth and no object. Glass is not yet recorded. The fridge surface is provisionally treated as steel for transfer learning.
+
+## Results
+
+| Evaluation | SVM | CFRMLP |
 |---|---:|---:|
-| Four-class COMSOL, independent simulated geometries | 93.50% | 87.83% |
-| Four recorded real-world object classes, orientation-held-out (exploratory) | 88.00% | 94.00% |
-| Three shared classes, main nested real-only | 85.33% | 91.11% |
-| Three shared classes, main nested transfer | 85.33% (weighted pooling) | 78.22% |
-| Three shared classes, revised nested real-only | 84.00% | 87.11% |
-| Three shared classes, revised nested transfer | 84.00% (weighted pooling) | 86.67% |
+| COMSOL, four classes, held-out geometries | 93.50% | 87.83% |
+| Physical recordings, four classes, held-out receiver orientation | 88.00% | 94.00% |
+| Three shared classes, nested real-only evaluation | 85.33% | 91.11% |
+| Three shared classes, nested domain adaptation | 85.33% | 78.22% |
+| Revised matched search, real-only | 84.00% | 87.11% |
+| Revised matched search, domain adaptation | 84.00% | 86.67% |
 
-These are distinct tasks and protocols. Real-world four-class data include cloth, not glass. Results on held-out receiver orientations of the same objects do not establish generalization to unseen material specimens. Synthetic pretraining has not demonstrated an accuracy or sample-efficiency advantage over real-only training.
+CFRMLP results average three seeds. The physical four-class task includes cloth instead of glass. Physical results are exploratory: repeats of the same objects at unseen receiver orientations do not establish generalization to new specimens.
 
-## Start here
-
-- [Methodology and dataset contract](docs/METHODOLOGY.md)
-- [Reproduction workflow](docs/REPRODUCE.md)
-- [Results and limitations](docs/RESULTS.md)
-- [Physical collection protocol](docs/DATA_COLLECTION.md)
-- [Artifact inventory](docs/ARTIFACTS.md)
-- [Original environment setup and demo instructions](docs/legacy-readme.md)
+Rigid-reference log-magnitude compensation substantially improves synthetic classification. Broadband synchronization improves physical CFR repeatability, but the no-object control also contains energy in the expected echo window. Full-channel CFR outperforms gated features. Synthetic pretraining has not demonstrated an advantage over real-only training.
 
 ## Environment
 
-Python 3.12 and uv. Use the existing platform-specific PyTorch configuration and lockfile:
+Python 3.12 and uv. The committed lockfile retains the team's existing platform-specific PyTorch configuration (Linux CUDA 12.4, Windows CUDA 13.0, macOS MPS/CPU). GPU support depends on the hardware and driver; CPU is sufficient for the research scripts.
 
 ```bash
+uv python install 3.12
 uv sync --locked
 uv run --no-sync python check_environment.py
 ```
 
-The original `src/` package remains a software demonstration and baseline. Its artificial demo accuracy is not a research result. The experimental scripts retain their original standalone layouts and should be run from their own directories. See the reproduction guide for input archive names and commands.
+Optional software smoke test:
 
-## Data and artifacts
+```bash
+uv run --no-sync python generate_demo.py
+uv run --no-sync python -m src.train --data data/processed/demo_cfr.npz --out results/demo --epochs 30
+```
 
-Keep original WAV recordings, COMSOL MPH files, generated NPZ arrays, trained checkpoints and bulky run outputs in controlled external storage, not in Git. Preserve original experiment ZIPs for reproducibility. The repository's existing ignore rules remain in force. Share only authorized data; do not publish recordings or private storage paths.
+The demo uses artificial data and its accuracy is not a research result.
 
-## Next steps
+## Repository layout
 
-Collect glass at the five receiver orientations, confirm the fridge surface material, gather independent physical specimens and sessions, freeze candidate models before independent evaluation, and repeat shared-label transfer for four classes. PML and denser frequency sweeps are optional, on hold.
+```text
+src/                              # original feature/model/training utilities
+experiments/
+  m5_final/                       # synthetic validation and classification
+  m7_cir/                         # WAV-to-CFR, synchronization and CIR
+  m7_domain_adaptation/           # feature alignment, nested training and controls
+reports/                          # compact benchmark summaries
+docs/REPRODUCE.md                 # inputs, methods and execution commands
+```
+
+See [Reproduce the experiments](docs/REPRODUCE.md) for the complete workflow. COMSOL is not needed to run the ML experiments.
+
+## Data
+
+Obtain the original `production1000_dataset.zip` and `Real_world_dataset.zip` from the team's research storage. Raw WAVs, generated features, models, large results and COMSOL files are kept outside Git. The archived earlier experiments are also retained separately.
+
+## Remaining work
+
+Collect glass recordings and independent specimens/sessions, confirm material labels, and evaluate frozen models on new physical data. Repeat shared-label transfer with glass included. PML and additional frequency sweeps remain on hold.

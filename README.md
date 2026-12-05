@@ -58,6 +58,7 @@ experiments/
   m5_final/                       # synthetic validation and classification
   m7_cir/                         # WAV-to-CFR, synchronization and CIR
   m7_domain_adaptation/           # feature alignment, nested training and controls
+data/synthetic/                   # exported COMSOL dataset
 reports/                          # compact benchmark summaries
 docs/REPRODUCE.md                 # inputs, methods and execution commands
 ```
@@ -66,7 +67,7 @@ See [Reproduce the experiments](docs/REPRODUCE.md) for the complete workflow. CO
 
 ## Data
 
-Obtain the original `production1000_dataset.zip` and `Real_world_dataset.zip` from the team's research storage. Raw WAVs, generated features, models, large results and COMSOL files are kept outside Git. The archived earlier experiments are also retained separately.
+The [COMSOL dataset](data/synthetic/production1000_dataset.zip) is included in Git: 77,000 material pressure records and 19,250 rigid-reference records, plus geometry and frequency metadata. Obtain `Real_world_dataset.zip` from the team's research storage. Raw WAVs, generated features, models, large results and COMSOL files remain outside Git.
 
 ## Remaining work
 

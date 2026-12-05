@@ -1,9 +1,10 @@
 # Reproduce the experiments
 
-Run from the repository root after `uv sync --locked`. Use the original exported archives from the team; do not regenerate COMSOL models. Set `DATA` to an absolute directory containing the two ZIPs and `OUT` to an absolute output directory. The commands below use Bash; PowerShell users can substitute absolute paths directly.
+Run from the repository root after `uv sync --locked`. The synthetic ZIP is included in the repository; no COMSOL installation is required. Set `DATA` to an absolute directory containing the separately supplied real-world ZIP and `OUT` to an absolute output directory. The commands below use Bash; PowerShell users can substitute absolute paths directly.
 
 ```bash
 export DATA=/absolute/path/to/research-data
+export SYNTHETIC="$PWD/data/synthetic/production1000_dataset.zip"
 export OUT="$PWD/results"
 mkdir -p "$OUT"
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
@@ -13,7 +14,7 @@ export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 
 ```bash
 uv run --no-sync python experiments/m5_final/run.py \
-  --data "$DATA/production1000_dataset.zip" --out "$OUT/m5"
+  --data "$SYNTHETIC" --out "$OUT/m5"
 ```
 
 The input archive contains material/rigid long-format exports, wide spectra, frequency grid, geometry and chunk manifests, and validation markers. The script audits their consistency and produces 77-dimensional features:
@@ -42,10 +43,10 @@ Package the newly generated CIR outputs using the expected member paths:
 ```bash
 uv run --no-sync python -m zipfile -c "$OUT/cir.zip" "$OUT/results_gcc"
 uv run --no-sync python experiments/m7_domain_adaptation/run.py \
-  --synthetic "$DATA/production1000_dataset.zip" --cir "$OUT/cir.zip" \
+  --synthetic "$SYNTHETIC" --cir "$OUT/cir.zip" \
   --out "$OUT/transfer"
 uv run --no-sync python experiments/m7_domain_adaptation/controls.py \
-  --synthetic "$DATA/production1000_dataset.zip" --cir "$OUT/cir.zip" \
+  --synthetic "$SYNTHETIC" --cir "$OUT/cir.zip" \
   --out "$OUT/transfer"
 uv run --no-sync python experiments/m7_domain_adaptation/source_audit_export.py \
   --out "$OUT/transfer"

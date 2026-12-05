@@ -1,0 +1,13 @@
+subset,feature,model,accuracy,macro_f1
+four_materials,echo_anchor_log_ratio,cfrmlp,0.56,0.5021340233840234
+four_materials,echo_anchor_log_ratio,svm,0.45,0.35036630036630034
+four_materials,full_log_cfr,cfrmlp,0.94,0.9277296777296777
+four_materials,full_log_cfr,svm,0.8800000000000001,0.8541666666666666
+four_materials,gated_log_cfr,cfrmlp,0.5233333333333333,0.42714112870846616
+four_materials,gated_log_cfr,svm,0.45,0.39022337956161485
+three_shared,echo_anchor_log_ratio,cfrmlp,0.6799999999999999,0.6188002121335454
+three_shared,echo_anchor_log_ratio,svm,0.6133333333333333,0.5264491356596619
+three_shared,full_log_cfr,cfrmlp,0.9066666666666666,0.8889018389018389
+three_shared,full_log_cfr,svm,0.8133333333333332,0.7698412698412699
+three_shared,gated_log_cfr,cfrmlp,0.6044444444444445,0.5190149356816023
+three_shared,gated_log_cfr,svm,0.5066666666666666,0.47284789284789286

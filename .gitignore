@@ -40,3 +40,10 @@ results/
 
 # IDEA configuration
 .idea
+
+# Local research archives and generated artifacts
+*.wav
+*.npz
+*.joblib
+*.zip
+local-runs/

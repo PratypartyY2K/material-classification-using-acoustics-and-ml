@@ -1,0 +1,11 @@
+method,receiver_orientation_deg,feature,learning_rate,epochs
+mlp_scratch,0,ratio_median,0.001,120
+mlp_transfer,0,raw,0.001,60
+mlp_scratch,15,raw,0.001,60
+mlp_transfer,15,raw,0.001,60
+mlp_scratch,30,raw,0.001,120
+mlp_transfer,30,raw,0.003,60
+mlp_scratch,45,raw_shape,0.001,60
+mlp_transfer,45,raw_shape,0.001,60
+mlp_scratch,60,ratio_median,0.001,60
+mlp_transfer,60,raw,0.001,120

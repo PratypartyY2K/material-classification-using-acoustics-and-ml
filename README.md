@@ -29,7 +29,7 @@ The current physical dataset contains 25 recordings each of wood, fridge metal, 
 
 CFRMLP results average three seeds. The physical four-class task includes cloth instead of glass. Physical results are exploratory: repeats of the same objects at unseen receiver orientations do not establish generalization to new specimens.
 
-Rigid-reference log-magnitude compensation substantially improves synthetic classification. Broadband synchronization improves physical CFR repeatability, but the no-object control also contains energy in the expected echo window. Full-channel CFR outperforms gated features. Synthetic pretraining has not demonstrated an advantage over real-only training.
+Rigid-reference log-magnitude compensation substantially improves synthetic classification. Broadband synchronization improves physical CFR repeatability, but the no-object control also contains energy in the expected echo window. Full-channel CFR outperforms gated features. In the HPC reproduction, synthetic and four-class physical accuracies matched the original results. The revised three-class fine-tuning protocol achieved 90.22% versus 88.44% real-only (original: 86.67% versus 87.11%). The main protocol remained negative-transfer in both runs; weighted SVM pooling did not improve accuracy. Positive transfer is therefore environment-sensitive, not robustly established. See [HPC reproduction](reports/hpc/README.md) for the paired results and environment.
 
 ## Environment
 

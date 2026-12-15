@@ -59,6 +59,8 @@ experiments/
   m7_cir/                         # WAV-to-CFR, synchronization and CIR
   m7_domain_adaptation/           # feature alignment, nested training and controls
 data/synthetic/                   # exported COMSOL dataset
+data/real/                        # original physical WAV dataset (Git LFS)
+wav_feature_extraction_script.py  # WAV alignment, CFR/PSD and baseline subtraction
 reports/                          # compact benchmark summaries
 docs/REPRODUCE.md                 # inputs, methods and execution commands
 ```
@@ -67,7 +69,9 @@ See [Reproduce the experiments](docs/REPRODUCE.md) for the complete workflow. CO
 
 ## Data
 
-The [COMSOL dataset](data/synthetic/production1000_dataset.zip) is included in Git: 77,000 material pressure records and 19,250 rigid-reference records, plus geometry and frequency metadata. Obtain `Real_world_dataset.zip` from the team's research storage. Raw WAVs, generated features, models, large results and COMSOL files remain outside Git.
+The [COMSOL dataset](data/synthetic/production1000_dataset.zip) is included in Git: 77,000 material pressure records and 19,250 rigid-reference records, plus geometry and frequency metadata. The [real-world dataset](data/real/Real_world_dataset.zip) is included via Git LFS and contains the physical recordings and original transmitted playback. After cloning, run `git lfs pull` to retrieve the actual archive. For an offline submission, ensure the ZIP is present rather than its LFS pointer. Generated features, models, large results and COMSOL model files remain outside Git.
+
+For the documented physical and domain-adaptation commands, set `DATA` to the absolute path of `data/real` in the repository. The root-level `wav_feature_extraction_script.py` documents the WAV reading, normalized cross-correlation alignment, CFR/PSD extraction and baseline subtraction functions; the executable final GCC/CIR workflow is in `experiments/m7_cir/run.py`.
 
 ## Remaining work
 
